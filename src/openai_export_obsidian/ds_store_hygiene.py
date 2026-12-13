@@ -159,16 +159,16 @@ def scan_ds_store_entries(pack: Path | str) -> DsStoreScan:
 
 
 def ds_store_diagnostics(pack: Path | str) -> list[str]:
-    """Return strict, machine-readable diagnostics without exposing paths."""
+    """Report non-regular Finder entries without exposing paths."""
     try:
         scan = scan_ds_store_entries(pack)
-    except DsStoreHygieneError as exc:
+    except DsStoreHygieneError:
         return [f"{DS_STORE_DIAGNOSTIC}:metadata_scan_failed"]
     categories = scan.categories()
     return [
         f"{DS_STORE_DIAGNOSTIC}:{category}={count}"
         for category, count in categories.items()
-        if count
+        if count and category != "regular_files"
     ]
 
 

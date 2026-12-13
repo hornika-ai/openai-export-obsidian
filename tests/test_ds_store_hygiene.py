@@ -74,23 +74,30 @@ class DsStoreHygieneTests(unittest.TestCase):
                 with self.assertRaises(DsStoreHygieneError):
                     remove_residual_ds_store_from_new_output(special_pack)
 
-    def test_validation_reports_exact_regular_contamination_and_closed_layout_stays_strict(self) -> None:
+    def test_validation_ignores_regular_ds_store_and_keeps_layout_strict(self) -> None:
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             bundle = export_pack_contract(root / "bundle")
             original = bundle / "synthetic-example" / "pack"
             candidate = root / "candidate"
             shutil.copytree(original, candidate)
-            (candidate / ".DS_Store").write_bytes(b"finder")
-            errors = validate_pack(candidate)["errors"]
-            self.assertIn(f"{DS_STORE_DIAGNOSTIC}:regular_files=1", errors)
-            self.assertIn("unknown root entry: .DS_Store", errors)
+            finder_files = [candidate / directory / ".DS_Store" for directory in ("", "90_Evidence", "10_Conversations")]
+            for path in finder_files:
+                path.write_bytes(b"finder")
+
+            self.assertEqual(validate_pack(candidate)["errors"], [])
+            for path in finder_files:
+                self.assertEqual(path.read_bytes(), b"finder")
 
             (candidate / ".DS_Store").unlink()
+            (candidate / ".DS_Store").symlink_to("missing-target")
+            (candidate / "10_Conversations" / ".DS_Store").unlink()
             (candidate / "10_Conversations" / ".DS_Store").mkdir()
             layout_errors = validate_pack_layout(candidate)
             self.assertIn(f"{DS_STORE_DIAGNOSTIC}:directories=1", layout_errors)
+            self.assertIn(f"{DS_STORE_DIAGNOSTIC}:symlinks=1", layout_errors)
 
+            (candidate / ".DS_Store").unlink()
             (candidate / "10_Conversations" / ".DS_Store").rmdir()
             (candidate / ".DS_Store.backup").write_bytes(b"unexpected")
             (candidate / ".hidden").write_bytes(b"unexpected")

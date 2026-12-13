@@ -20,9 +20,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
+from .ds_store_hygiene import ds_store_diagnostics, is_ds_store_name
 from .runner import SCHEMA_VERSION, run_parse
 from .validation import validate_pack
-from .ds_store_hygiene import ds_store_diagnostics
 
 
 CONTRACT_VERSION = "1.0.2"
@@ -418,9 +418,8 @@ def _synthetic_conversation(
 def validate_pack_layout(pack: Path) -> list[str]:
     """Validate the closed root and evidence layout of this contract's pack.
 
-    This is deliberately a contract-bundle check, not a relaxation or extension
-    of the parser's general fail-soft validator.  It only reads metadata for
-    ``20_Files`` and never opens or hashes copied payload bytes.
+    Regular Finder metadata can appear after generation. The check reads only
+    metadata for ``20_Files`` and never opens or hashes copied payload bytes.
     """
     pack = Path(pack)
     if not pack.is_dir():
@@ -432,6 +431,8 @@ def validate_pack_layout(pack: Path) -> list[str]:
     for entry in sorted(pack.iterdir(), key=lambda path: path.name):
         if entry.is_symlink():
             errors.append(f"root entry must not be a symlink: {entry.name}")
+        elif is_ds_store_name(entry.name) and entry.is_file():
+            continue
         elif entry.name in allowed_files:
             if not entry.is_file():
                 errors.append(f"optional root navigation artifact must be a regular file: {entry.name}")
@@ -465,7 +466,7 @@ def validate_pack_layout(pack: Path) -> list[str]:
             errors.append(f"90_Evidence entry must not be a symlink: {entry.name}")
         elif not entry.is_file():
             errors.append(f"unexpected non-file 90_Evidence entry: {entry.name}")
-        elif entry.name not in expected_evidence:
+        elif entry.name not in expected_evidence and not is_ds_store_name(entry.name):
             errors.append(f"unexpected 90_Evidence entry: {entry.name}")
     return errors
 

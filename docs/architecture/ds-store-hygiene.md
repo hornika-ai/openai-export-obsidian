@@ -14,9 +14,9 @@ bounded metadata-only sweep of that output and unlinks only regular files with
 that exact name. It uses `lstat` semantics and fails if a directory, symlink, or
 special entry uses the reserved name.
 
-This protects the producer run. It cannot make a writable directory permanently
-immune to Finder: macOS can create `.DS_Store` after generation. A later Finder
-artifact remains an invalid pack and is reported by validation as the
+Finder can create `.DS_Store` again after generation. Pack validation ignores
+regular files with that exact name anywhere in the pack and leaves them in
+place. A directory, symlink, or special entry with that name still produces the
 machine-readable `macos_ds_store_contamination:<category>=<count>` diagnostic.
 
 ## Controlled maintenance boundary

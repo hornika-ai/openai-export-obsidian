@@ -1149,6 +1149,28 @@ class ParserTests(unittest.TestCase):
             self.assertNotIn("unresolved_links", audit)
             self.assertTrue((output_path / "90_Evidence" / "unlinked_assets.jsonl").exists())
 
+    def test_empty_conversation_object_is_audited_without_emitting_a_note(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            export_path = root / "export.zip"
+            output_path = root / "out"
+            with zipfile.ZipFile(export_path, "w") as archive:
+                write_json(archive, "conversations-000.json", [
+                    {"id": "before", "title": "Before", "mapping": {}},
+                    {},
+                    {"id": "after", "title": "After", "mapping": {}},
+                ])
+
+            result = run_parse(export_path, output_path)
+
+            self.assertEqual(result["conversation_count"], 2)
+            evidence = output_path / "90_Evidence"
+            rows = (evidence / "conversations.jsonl").read_text(encoding="utf-8").splitlines()
+            self.assertEqual({json.loads(row)["conversation_id"] for row in rows}, {"before", "after"})
+            self.assertEqual(len(list((output_path / "10_Conversations").rglob("*.md"))), 2)
+            audit = json.loads((evidence / "parse_audit.json").read_text(encoding="utf-8"))
+            self.assertEqual(audit["warnings"], ["empty_conversation:conversations-000.json:1"])
+
     def test_readable_message_omits_technical_empty_records(self):
         technical = MessageRecord(
             node_id="node",

@@ -169,6 +169,9 @@ def run_parse(
             if not isinstance(raw, dict):
                 warnings.append(f"non_object_conversation:{shard.archive_path}:{index}")
                 continue
+            if not raw:
+                warnings.append(f"empty_conversation:{shard.archive_path}:{index}")
+                continue
             try:
                 conversation = parse_conversation(raw, shard, shared_by_conversation)
                 conversations.append(conversation)
